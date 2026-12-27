@@ -20,6 +20,7 @@ const DEVICE_KEY = 'gaith.device';
   onAuthStateChanged(auth, async (user) => {
     if (!user) { myUid = null; me = null; renderAuth(); return; }
     myUid = user.uid;
+    if (!user.phoneNumber) { await signOut(auth); renderAuth(); return; }
     me = await DB.getUser(user.uid);
     isAdmin = await DB.isAdminUid(user.uid).catch(() => false);
     if (!me) { renderOnboarding(user.phoneNumber); return; }
@@ -85,13 +86,14 @@ function renderAuth(step = 'phone') {
       const phone = '+20' + v.slice(1);
       $('#send').disabled = true; $('#send').innerHTML = '<span class="spinner"></span>';
       try {
-        if (!window.__rc) window.__rc = new RecaptchaVerifier(auth, 'recaptcha', { size: 'invisible' });
+        if (window.__rc) { try { window.__rc.clear(); } catch (e) {} window.__rc = null; }
+        window.__rc = new RecaptchaVerifier(auth, 'recaptcha', { size: 'invisible' });
         const conf = await signInWithPhoneNumber(auth, phone, window.__rc);
         window.__conf = conf;
         renderAuth(phone);
       } catch (e) {
         toast(prettyAuthError(e), 'err');
-        window.__rc = null;
+        if (window.__rc) { try { window.__rc.clear(); } catch (err) {} window.__rc = null; }
         $('#send').disabled = false; $('#send').textContent = 'إرسال الكود';
       }
     };
